@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.3 (2026-12-19)
 
 - Throttle times are read as 64-bit values (`throttle64` of Android's `ReadResponse`, falling back to `throttle32`).
   From the 16th failed attempt on the Titan M2 waits longer than 2^32 ms and sets `throttle32` to 0xffffffff; the old
@@ -12,6 +12,8 @@
   chip still remembers from the last failed attempts (up to 16) is answered with "wrong key" but not counted again,
   so repeating the same wrong PIN never throttles. The counter is stored before the key is compared and reset by
   the right key; the wait starts again from the beginning after a restart of the chip.
+- Checked on a Pixel 6 on a spare slot: the same wrong PIN twice counts once, the 5th different wrong PIN gives a
+  60 s wait, the next attempt is throttled, after the wait the right PIN opens.
 
 ## 0.1.2 (2026-12-19)
 
