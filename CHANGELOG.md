@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.1 (2026-12-19)
+
+- The initramfs gets a small `cryptsetup` stand-in (`/sbin/cryptsetup`, from `/usr/share/oriole-fde/cryptsetup-shim`).
+  Without any `cryptsetup` in the initramfs (postmarketos-base-nofde) the postmarketOS init never switched to
+  `/dev/mapper/root` after the hook had opened it and tried to mount the LUKS partition itself. The stand-in answers
+  only `isLuks` and `status`; it refuses `open`, so a plain `cryptsetup open` can never map the container with the
+  wrong IVs.
+- README: do **not** list the root in `/etc/crypttab`. systemd's cryptsetup generator makes `dev-mapper-root.device`
+  require the instance `root` of `systemd-cryptsetup@.service` even with `noauto`; that service does not recognise the inlinecrypt
+  mapping as active, asks for a passphrase through Plymouth and blocks the boot forever.
+- Checked on a Pixel 6 re-installed with an encrypted root (first boot through FMP, PIN bound to Weaver).
+
 ## 0.1.0 (2026-12-19)
 
 First release.

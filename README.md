@@ -84,6 +84,13 @@ postmarketOS unlocks the root itself:
 - `/oriole-fde-test.key`, `/oriole-fde-test.fallback` and `/oriole-fde-test.charging` are test files for RAM test
   images only. A test key in the flashed initramfs would bypass the PIN.
 
+## Do not use /etc/crypttab
+
+Do not list the root partition in `/etc/crypttab`. systemd's cryptsetup generator makes `dev-mapper-root.device`
+require the instance `root` of `systemd-cryptsetup@.service` (also with `noauto`). That service does not recognise the dm-inlinecrypt
+mapping as an active volume, asks for a passphrase through Plymouth and stops the boot without a timeout. The
+postmarketOS initramfs finds the root through its LUKS label `pmOS_root` or the UUID on the kernel command line.
+
 ## License
 
 GPL-3.0-or-later, see [LICENSE](LICENSE), unless a file says otherwise.

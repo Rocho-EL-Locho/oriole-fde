@@ -1,0 +1,22 @@
+#!/bin/sh
+# oriole-fde, initramfs only (installed there as /sbin/cryptsetup): answers the two questions the postmarketOS
+# initramfs asks in unlock_root_partition – "is this LUKS?" and "is root active?" – so that it switches to
+# /dev/mapper/root after 50-oriole-fde.sh has opened it. It never opens anything: the oriole container uses
+# iv_large_sectors, and a plain `cryptsetup open` would map it with the wrong IVs (garbage, fsck would destroy it).
+case "$1" in
+isLuks)
+	[ "$(blkid -s TYPE -o value "$2" 2>/dev/null)" = crypto_LUKS ]
+	;;
+status)
+	if [ -e "/dev/mapper/$2" ]; then
+		echo "/dev/mapper/$2 is active."
+	else
+		echo "/dev/mapper/$2 is inactive."
+		exit 4
+	fi
+	;;
+*)
+	echo "cryptsetup (oriole-fde shim): '$1' is not supported in the initramfs, use oriole-fde" >&2
+	exit 1
+	;;
+esac

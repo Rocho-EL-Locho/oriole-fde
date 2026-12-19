@@ -27,6 +27,7 @@ install: all
 	install -Dm644 initramfs/oriole-fde.files "$(DESTDIR)$(PREFIX)/share/mkinitfs/files-extra/50-oriole-fde.files"
 	install -Dm644 initramfs/oriole-fde.modules "$(DESTDIR)$(PREFIX)/share/mkinitfs/modules-extra/50-oriole-fde.modules"
 	install -Dm644 initramfs/initramfs-modprobe.conf -t "$(DESTDIR)$(PREFIX)/share/oriole-fde/"
+	install -Dm755 initramfs/cryptsetup-shim -t "$(DESTDIR)$(PREFIX)/share/oriole-fde/"
 	mkdir -p "$(DESTDIR)$(PREFIX)/share/mkinitfs-triggers"
 	touch "$(DESTDIR)$(PREFIX)/share/mkinitfs-triggers/oriole-fde"
 
