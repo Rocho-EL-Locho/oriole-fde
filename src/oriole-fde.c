@@ -8,6 +8,8 @@
  *                                                line 2 new PIN           bind a PIN to Weaver slot WSLOT
  *   oriole-fde add-keyfile DEV FILE       stdin: existing secret          key slot for a key file (testing)
  *   oriole-fde open DEV NAME [--keyfile FILE]  stdin: PIN or recovery passphrase
+ *
+ * A PIN is 4 to 16 digits; other input is only tried as the recovery passphrase and never reaches the Titan.
  *   oriole-fde close NAME
  *   oriole-fde status DEV
  *
@@ -58,6 +60,8 @@
 #define W_SIZE		16
 #define SECRET_MAX	512
 #define RECOVERY_SLOT	0
+#define PIN_MIN		4
+#define PIN_MAX		16
 
 static void wipe(void *p, size_t n) { OPENSSL_cleanse(p, n); }
 
@@ -231,6 +235,20 @@ static struct crypt_device *load_header(const char *dev)
 	return cd;
 }
 
+/* A PIN is 4 to 16 digits (like Android's PIN). Anything else can only be the recovery passphrase and is never sent
+ * to the Titan: every Weaver read with a wrong key counts as a failed attempt on the PIN slot and lengthens its wait. */
+static int looks_like_pin(const char *s)
+{
+	size_t n = strlen(s);
+
+	if (n < PIN_MIN || n > PIN_MAX)
+		return 0;
+	for (; *s; s++)
+		if (!isdigit((unsigned char)*s))
+			return 0;
+	return 1;
+}
+
 /* secret (PIN or passphrase) -> volume key; 0 ok, 2 wrong, 3 throttled, <0 error */
 static int unlock(struct crypt_device *cd, const char *secret, char *vk, size_t *vkl, int quiet, uint32_t *wait_s)
 {
@@ -241,7 +259,7 @@ static int unlock(struct crypt_device *cd, const char *secret, char *vk, size_t 
 
 	if (wait_s)
 		*wait_s = 0;
-	if (read_chain(cd, &k) == 0) {
+	if (looks_like_pin(secret) && read_chain(cd, &k) == 0) {
 		ret = pin_to_passphrase(&k, secret, p, &ms);
 		if (ret == 0) {
 			ret = crypt_volume_key_get(cd, k.keyslot, vk, vkl, p, 64);
@@ -457,8 +475,8 @@ static int cmd_enroll(const char *dev, uint32_t wslot)
 
 	if (!cd)
 		return 1;
-	if (read_line(secret, sizeof(secret)) <= 0 || read_line(pin, sizeof(pin)) < 4) {
-		msg("input: line 1 existing secret, line 2 new PIN (at least 4 characters)");
+	if (read_line(secret, sizeof(secret)) <= 0 || read_line(pin, sizeof(pin)) <= 0 || !looks_like_pin(pin)) {
+		msg("input: line 1 existing secret, line 2 new PIN (%d to %d digits)", PIN_MIN, PIN_MAX);
 		return 1;
 	}
 	ret = unlock(cd, secret, vk, &vkl, 0, NULL);

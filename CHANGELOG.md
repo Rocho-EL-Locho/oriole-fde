@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.2 (2026-12-19)
+
+- A PIN is now 4 to 16 digits (like Android's PIN); `enroll` refuses anything else. At unlock, input that is not such a
+  PIN is only tried as the recovery passphrase and never sent to the Titan M2. Before, every input went to Weaver
+  first, so typing the recovery passphrase counted as a failed attempt on the PIN slot and lengthened its wait time.
+
 ## 0.1.1 (2026-12-19)
 
 - The initramfs gets a small `cryptsetup` stand-in (`/sbin/cryptsetup`, from `/usr/share/oriole-fde/cryptsetup-shim`).
