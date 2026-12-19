@@ -160,7 +160,7 @@ static void hmac_label(const uint8_t t[32], const char *label, const uint8_t *ex
 }
 
 /* PIN + Weaver -> LUKS passphrase (65 characters incl. NUL) */
-static int pin_to_passphrase(const struct key_chain *k, const char *pin, char p[65], uint32_t *ms)
+static int pin_to_passphrase(const struct key_chain *k, const char *pin, char p[65], uint64_t *ms)
 {
 	uint8_t t[32], wk[32], w[W_SIZE], h[32];
 	size_t wl = sizeof(w);
@@ -249,12 +249,20 @@ static int looks_like_pin(const char *s)
 	return 1;
 }
 
+/* throttle time in ms -> whole seconds, rounded up (the longest wait of the Titan M2 is about 9 years) */
+static uint32_t wait_seconds(uint64_t ms)
+{
+	uint64_t s = ms / 1000 + (ms % 1000 != 0);
+
+	return s > UINT32_MAX ? UINT32_MAX : (uint32_t)s;
+}
+
 /* secret (PIN or passphrase) -> volume key; 0 ok, 2 wrong, 3 throttled, <0 error */
 static int unlock(struct crypt_device *cd, const char *secret, char *vk, size_t *vkl, int quiet, uint32_t *wait_s)
 {
 	struct key_chain k;
 	char p[65];
-	uint32_t ms = 0;
+	uint64_t ms = 0;
 	int ret;
 
 	if (wait_s)
@@ -271,22 +279,22 @@ static int unlock(struct crypt_device *cd, const char *secret, char *vk, size_t 
 		}
 		if (ret == 2) {
 			if (!quiet)
-				msg("throttled: %u s left", (ms + 999) / 1000);
+				msg("throttled: %u s left", wait_seconds(ms));
 			if (wait_s)
-				*wait_s = (ms + 999) / 1000;
+				*wait_s = wait_seconds(ms);
 			return 3;
 		}
 		if (ret < 0)
 			msg("Titan M2 not reachable (%s), trying the recovery passphrase", strerror(-ret));
 		/* wrong PIN - or it was the recovery passphrase */
 		if (ret == 1 && ms && !quiet)
-			msg("wrong, next attempt in %u s", (ms + 999) / 1000);
+			msg("wrong, next attempt in %u s", wait_seconds(ms));
 	}
 	ret = crypt_volume_key_get(cd, RECOVERY_SLOT, vk, vkl, secret, strlen(secret));
 	if (ret >= 0)
 		return 0;
 	if (wait_s)
-		*wait_s = (ms + 999) / 1000;
+		*wait_s = wait_seconds(ms);
 	return 2;
 }
 

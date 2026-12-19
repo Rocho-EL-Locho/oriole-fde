@@ -64,10 +64,15 @@ while [ ! -e /dev/mapper/root ]; do
 	n=$((n + 1))
 	# Message for the next attempt; oriole-fde leaves the Titan M2 throttle time in /run/oriole-fde.wait
 	w=$(cat /run/oriole-fde.wait 2>/dev/null); w=${w:-0}
+	# the Titan M2 waits 1 min after the 5th wrong PIN, then 5 min, 15 min, 30 min ... up to years
+	if [ "$w" -ge 172800 ]; then t="$(((w + 86399) / 86400)) days"
+	elif [ "$w" -ge 7200 ]; then t="$(((w + 3599) / 3600)) hours"
+	elif [ "$w" -ge 120 ]; then t="$(((w + 59) / 60)) minutes"
+	else t="$w s"; fi
 	case "$rc:$w" in
-	3:*) msg="Too many attempts. Wait ${w} s, then enter the PIN." ;;
+	3:*) msg="Too many attempts. Wait $t, then enter the PIN." ;;
 	2:0) msg="Wrong PIN." ;;
-	2:*) msg="Wrong PIN. Next attempt in ${w} s." ;;
+	2:*) msg="Wrong PIN. Next attempt in $t." ;;
 	*) msg="Could not unlock (error $rc). Enter the PIN or the recovery password." ;;
 	esac
 done

@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- Throttle times are read as 64-bit values (`throttle64` of Android's `ReadResponse`, falling back to `throttle32`).
+  From the 16th failed attempt on the Titan M2 waits longer than 2^32 ms and sets `throttle32` to 0xffffffff; the old
+  32-bit arithmetic then showed a wait of 0 s.
+- The unlock screen shows long waits in minutes, hours or days instead of seconds.
+- `oriole-weaver timeout SLOT`: remaining throttle time of a slot (Weaver `GetTimeout`, method 5).
+- How the Titan M2 throttles (reverse engineered from its firmware): wait after the 5th failed attempt 1 min, then
+  5 min, 15 min, 30 min, 90 min, 4 h, 12 h, 36 h, 4 days, 13 days, 41 days, 123 days, 1, 3 and 9 years. A wrong key the
+  chip still remembers from the last failed attempts (up to 16) is answered with "wrong key" but not counted again,
+  so repeating the same wrong PIN never throttles. The counter is stored before the key is compared and reset by
+  the right key; the wait starts again from the beginning after a restart of the chip.
+
 ## 0.1.2 (2026-12-19)
 
 - A PIN is now 4 to 16 digits (like Android's PIN); `enroll` refuses anything else. At unlock, input that is not such a

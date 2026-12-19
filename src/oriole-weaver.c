@@ -4,7 +4,7 @@
  *
  * Same path as Android: libnos_datagram_citadel -> ioctl(GSC_IOC_GSA_NOS_CALL) with
  * app 3 (APP_ID_WEAVER) and the method number as parameter (reverse engineered from
- * nos_app_weaver.so: GetConfig 0, Write 1, Read 2, EraseValue 3). Requests and
+ * nos_app_weaver.so: GetConfig 0, Write 1, Read 2, EraseValue 3, WarmUp 4, GetTimeout 5). Requests and
  * replies are protobuf (AOSP nugget/proto/nugget/app/weaver/weaver.proto),
  * encoded by hand in weaver.h; reply buffer 64 bytes like response_buffer_size.
  *
@@ -12,6 +12,10 @@
  *   oriole-weaver read  SLOT KEYHEX          -> value (hex) | wrong-key/throttle MS
  *   oriole-weaver write SLOT KEYHEX VALUEHEX
  *   oriole-weaver erase SLOT                 (EraseValue: key stays, value = 0)
+ *   oriole-weaver timeout SLOT               -> remaining throttle time in ms (GetTimeout)
+ *
+ * The Titan M2 counts a wrong key only once while it is among the last wrong keys it remembers;
+ * repeating the same wrong key never leads to a throttle. Test throttling with different keys.
  *
  * Exit: 0 ok, 2 wrong key, 3 throttled, 1 any other error.
  */
@@ -87,11 +91,11 @@ int main(int argc, char **argv)
 		if (pb_parse(rsp, rl, f))
 			return fail(-EPROTO);
 		if (f[1].v == 1) {	/* WRONG_KEY */
-			printf("wrong-key %llu\n", (unsigned long long)f[2].v);
+			printf("wrong-key %llu\n", (unsigned long long)weaver_throttle_ms(f));
 			return 2;
 		}
 		if (f[1].v == 2) {	/* THROTTLE */
-			printf("throttle %llu\n", (unsigned long long)f[2].v);
+			printf("throttle %llu\n", (unsigned long long)weaver_throttle_ms(f));
 			return 3;
 		}
 		if (f[1].v != 0)
@@ -112,11 +116,22 @@ int main(int argc, char **argv)
 		ret = weaver_call(M_WRITE, req, n, rsp, &rl);
 		return ret ? fail(ret) : 0;
 	}
+	if (argc == 3 && !strcmp(argv[1], "timeout")) {
+		uint64_t ms = 0;
+
+		ret = weaver_get_timeout(parse_number(argv[2]), &ms);
+		if (ret < 0)
+			return fail(ret);
+		if (ret)
+			return fail(-EIO);
+		printf("%llu\n", (unsigned long long)ms);
+		return 0;
+	}
 	if (argc == 3 && !strcmp(argv[1], "erase")) {
 		n = pb_u32(req, 1, parse_number(argv[2]));
 		ret = weaver_call(M_ERASE_VALUE, req, n, rsp, &rl);
 		return ret ? fail(ret) : 0;
 	}
-	fprintf(stderr, "Usage: oriole-weaver config | read SLOT KEYHEX | write SLOT KEYHEX VALUEHEX | erase SLOT\n");
+	fprintf(stderr, "Usage: oriole-weaver config | read SLOT KEYHEX | write SLOT KEYHEX VALUEHEX | erase SLOT | timeout SLOT\n");
 	return 1;
 }

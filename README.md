@@ -81,6 +81,8 @@ postmarketOS unlocks the root itself:
 - Only the Nugget version and device id calls and the Weaver app (app 3) of the Titan M2 are used. The kernel refuses
   all other calls. Never send others (firmware update, reboot, factory reset, storage writes) from your own tools.
 - Wrong Weaver keys increase the throttle time of the slot in the chip. Test with a wrong key only on a spare slot.
+  The chip counts a wrong key only once while it remembers it (up to the last 16), so test throttling with
+  different wrong keys.
 - `/oriole-fde-test.key`, `/oriole-fde-test.fallback` and `/oriole-fde-test.charging` are test files for RAM test
   images only. A test key in the flashed initramfs would bypass the PIN.
 
